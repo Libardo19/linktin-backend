@@ -20,8 +20,12 @@ const chatRoutes = require("./routes/chat.routes");
 const app = express();
 
 // CORS configurado antes de todo
+const corsOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(",").map((s) => s.trim())
+  : ['http://localhost:3000', 'http://172.20.10.2:3000'];
+
 app.use(cors({
-  origin: ['http://localhost:3000', 'http://172.20.10.2:3000'],
+  origin: corsOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],
