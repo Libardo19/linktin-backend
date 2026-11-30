@@ -50,10 +50,11 @@ const Joi = require("joi");
     });
 
     const habilidadSchema = Joi.object({
-    nombre:         Joi.string().max(100).required(),
-    categoria:      Joi.string().max(100).optional(),
+    id_habilidades: Joi.number().integer().positive().optional(),
+    nombre:         Joi.string().trim().max(100).optional(),
+    categoria:      Joi.string().max(100).optional().allow(""),
     nivel:          Joi.string().valid("basico", "intermedio", "avanzado").required(),
-});
+    }).or("id_habilidades", "nombre").messages({ "object.missing": "Indica la habilidad (id_habilidades o nombre)" });
 
     const updateNivelSchema = Joi.object({
     nivel: Joi.string().valid("basico", "intermedio", "avanzado").required(),

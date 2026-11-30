@@ -10,7 +10,7 @@ const findById = async (id_habilidades) =>
     prisma.habilidades.findUnique({ where: { id_habilidades } });
 
 const findByNombre = async (nombre) =>
-    prisma.habilidades.findUnique({ where: { nombre } });
+    prisma.habilidades.findFirst({ where: { nombre: { equals: nombre.trim(), mode: "insensitive" } } });
 
 const create = async ({ nombre, categoria }) =>
     prisma.habilidades.create({ data: { nombre, categoria } });

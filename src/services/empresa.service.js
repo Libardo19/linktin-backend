@@ -7,11 +7,21 @@ const verificarPropietario = (empresa, usuarioToken) => {
     throw { status: 403, message: "No tienes permiso para realizar esta acción" };
 };
 
-// ─── Helper: resuelve sector si viene en el body ───────────────────────
-const resolverSector = async (sectorBody) => {
-    if (!sectorBody) return {};
-    const sector = await SectorService.findOrCreate(sectorBody);
-    return { id_sector: sector.id_sector };
+// ─── Helper: resuelve el sector del body (id_sector o { nombre }) ──────
+// Un sector lo pueden compartir varias empresas. Solo el admin amplía el catálogo.
+const resolverSector = async ({ id_sector, sector }, usuarioToken) => {
+    if (id_sector === "" || id_sector === null) return { id_sector: null };
+    if (id_sector !== undefined) {
+        await SectorService.getById(id_sector);
+        return { id_sector: parseInt(id_sector) };
+    }
+    if (!sector) return {};
+    const encontrado = usuarioToken.tipo === "admin"
+        ? await SectorService.findOrCreate(sector)
+        : await SectorService.findByNombre(sector.nombre);
+    if (!encontrado)
+        throw { status: 400, message: `El sector '${sector.nombre}' no existe. Elige uno de la lista.` };
+    return { id_sector: encontrado.id_sector };
 };
 
 // ─── Servicios ────────────────────────────────────────────────────────
@@ -37,8 +47,8 @@ const create = async (body, usuarioToken) => {
     const existe = await EmpresaModel.findByUsuarioId(usuarioToken.id);
     if (existe) throw { status: 409, message: "Ya tienes un perfil de empresa registrado" };
 
-    const { sector, ...resto } = body;
-    const sectorData = await resolverSector(sector);
+    const { sector, id_sector, ...resto } = body;
+    const sectorData = await resolverSector({ id_sector, sector }, usuarioToken);
 
     return EmpresaModel.createEmpresa({
         id_usuarios: usuarioToken.id,
@@ -52,8 +62,8 @@ const update = async (id_empresas, body, usuarioToken) => {
     if (!empresa) throw { status: 404, message: "Empresa no encontrada" };
     verificarPropietario(empresa, usuarioToken);
 
-    const { sector, ...resto } = body;
-    const sectorData = await resolverSector(sector);
+    const { sector, id_sector, ...resto } = body;
+    const sectorData = await resolverSector({ id_sector, sector }, usuarioToken);
 
     return EmpresaModel.updateEmpresa(id_empresas, { ...resto, ...sectorData });
 };

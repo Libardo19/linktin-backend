@@ -8,6 +8,6 @@ const router = Router();
 // Crear reseña 
 router.post("/", auth, validateCreateResena, ctrl.create);
 router.get("/mis-resenas", auth, ctrl.getMisResenas);
-router.get("/usuario/:id_usuario", ctrl.getRecibidas);
+router.get("/usuario/:id_usuario", auth, ctrl.getRecibidas);
 
 module.exports = router;

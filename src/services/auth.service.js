@@ -51,7 +51,14 @@ const login = async ({ email, password }) => {
 
 // Register 
 
-const register = async ({ email, password, tipo, profileData }) => {
+const TIPOS_REGISTRO = ["candidato", "empresa"];
+
+const register = async ({ email, password, tipo, profileData = {} }) => {
+
+  // 0. Defensa en profundidad: el rol admin no se obtiene por registro público
+  if (!TIPOS_REGISTRO.includes(tipo)) {
+    throw { status: 400, message: "El tipo debe ser 'candidato' o 'empresa'" };
+  }
 
   // 1. Generar ID único de 10 caracteres
   const id_usuarios = crypto.randomBytes(5).toString("hex");
@@ -80,20 +87,26 @@ const register = async ({ email, password, tipo, profileData }) => {
       data: {
         id_candidato,
         id_usuarios,
-        nombres:   profileData?.nombre || "",
-        apellidos: profileData?.apellido || "",
+        nombres:   (profileData.nombre || "").slice(0, 20),
+        apellidos: (profileData.apellido || "").slice(0, 20),
       },
     });
   } else if (tipo === "empresa") {
     await prisma.perfilEmpresa.create({
       data: {
         id_usuarios,
-        nombre: `${profileData?.nombre || ""} ${profileData?.apellido || ""}`.trim() || "Pendiente",
+        nombre: `${profileData.nombre || ""} ${profileData.apellido || ""}`.trim().slice(0, 100) || "Pendiente",
       },
     });
   }
 
-  return { usuario };
+  // 5. Sesión iniciada al registrarse, igual que en login
+  const token = generateToken(buildPayload(usuario));
+
+  return {
+    token,
+    usuario: { id: usuario.id_usuarios, email: usuario.email, tipo: usuario.tipo },
+  };
 };
 
 module.exports = { login, register };

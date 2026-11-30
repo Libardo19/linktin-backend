@@ -45,13 +45,22 @@ const registerSchema = Joi.object({
       "any.required":    "La contraseña es obligatoria",
     }),
 
+  // admin nunca se acepta desde el registro público: se crea con el seed (ADMIN_EMAIL / ADMIN_PASSWORD)
   tipo: Joi.string()
-    .valid("candidato", "empresa", "admin")  // admin solo se asigna manualmente en DB
+    .valid("candidato", "empresa")
     .required()
     .messages({
-      "any.only":     "El tipo debe ser 'candidato', 'empresa'",
+      "any.only":     "El tipo debe ser 'candidato' o 'empresa'",
       "any.required": "El tipo de usuario es obligatorio",
     }),
+
+  // Datos del perfil: se aceptan planos o dentro de profileData
+  nombre:   Joi.string().trim().max(100).optional().allow(""),
+  apellido: Joi.string().trim().max(100).optional().allow(""),
+  profileData: Joi.object({
+    nombre:   Joi.string().trim().max(100).optional().allow(""),
+    apellido: Joi.string().trim().max(100).optional().allow(""),
+  }).optional(),
 });
 
 // ─── Factory — genera middleware de validación para cualquier schema ───

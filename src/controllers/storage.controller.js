@@ -3,6 +3,22 @@ const CandidatoModel = require("../models/candidato.model");
 const EmpresaModel = require("../models/empresa.model");
 const prisma = require("../config/db.config");
 
+// foto y cv pertenecen al perfil de candidato; logo al de empresa (un admin no tiene ninguno)
+const obtenerPerfil = async (tipo, id_usuarios) => {
+  const perfil = tipo === "logo"
+    ? await EmpresaModel.findByUsuarioId(id_usuarios)
+    : await CandidatoModel.findByUsuarioId(id_usuarios);
+  if (!perfil) {
+    throw {
+      status: 404,
+      message: tipo === "logo"
+        ? "Debes tener un perfil de empresa para gestionar el logo"
+        : "Debes tener un perfil de candidato para gestionar este archivo",
+    };
+  }
+  return perfil;
+};
+
 const uploadFile = async (req, res, next) => {
   try {
     const { tipo } = req.params;
@@ -13,10 +29,10 @@ const uploadFile = async (req, res, next) => {
     if (!req.file)
       return res.status(400).json({ success: false, message: "No se envió ningún archivo" });
 
+    const perfil = await obtenerPerfil(tipo, req.usuario.id);
     const { path, url } = await StorageService.uploadFile(tipo, req.file, req.usuario.id);
 
     if (tipo === "foto") {
-      const perfil = await CandidatoModel.findByUsuarioId(req.usuario.id);
       if (perfil?.foto_url) {
         await StorageService.deleteFile("fotos-perfil", perfil.foto_url.replace(`${process.env.SUPABASE_URL}/storage/v1/object/public/fotos-perfil/`, ""));
       }
@@ -24,7 +40,6 @@ const uploadFile = async (req, res, next) => {
     }
 
     if (tipo === "logo") {
-      const perfil = await EmpresaModel.findByUsuarioId(req.usuario.id);
       if (perfil?.logo_url) {
         await StorageService.deleteFile("logos-empresas", perfil.logo_url.replace(`${process.env.SUPABASE_URL}/storage/v1/object/public/logos-empresas/`, ""));
       }
@@ -32,7 +47,6 @@ const uploadFile = async (req, res, next) => {
     }
 
     if (tipo === "cv") {
-      const perfil = await CandidatoModel.findByUsuarioId(req.usuario.id);
       if (perfil?.hoja_vida) {
         await StorageService.deleteFile("hojas-vida", perfil.hoja_vida);
       }
@@ -50,8 +64,9 @@ const deleteFile = async (req, res, next) => {
     if (!tiposValidos.includes(tipo))
       return res.status(400).json({ success: false, message: `Tipo no válido: ${tipo}` });
 
+    const perfil = await obtenerPerfil(tipo, req.usuario.id);
+
     if (tipo === "foto") {
-      const perfil = await CandidatoModel.findByUsuarioId(req.usuario.id);
       if (perfil?.foto_url) {
         const path = perfil.foto_url.replace(`${process.env.SUPABASE_URL}/storage/v1/object/public/fotos-perfil/`, "");
         await StorageService.deleteFile("fotos-perfil", path);
@@ -60,7 +75,6 @@ const deleteFile = async (req, res, next) => {
     }
 
     if (tipo === "logo") {
-      const perfil = await EmpresaModel.findByUsuarioId(req.usuario.id);
       if (perfil?.logo_url) {
         const path = perfil.logo_url.replace(`${process.env.SUPABASE_URL}/storage/v1/object/public/logos-empresas/`, "");
         await StorageService.deleteFile("logos-empresas", path);
@@ -69,7 +83,6 @@ const deleteFile = async (req, res, next) => {
     }
 
     if (tipo === "cv") {
-      const perfil = await CandidatoModel.findByUsuarioId(req.usuario.id);
       if (perfil?.hoja_vida) {
         await StorageService.deleteFile("hojas-vida", perfil.hoja_vida);
       }

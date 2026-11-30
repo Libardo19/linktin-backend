@@ -1,89 +1,37 @@
-const express = require('express');
-const router = express.Router();
-const prisma = require('../config/db.config');
-const authMiddleware = require('../middlewares/auth.middleware');
+const { Router } = require("express");
+const auth = require("../middlewares/auth.middleware");
+const ConversacionService = require("../services/conversacion.service");
 
-router.post('/conversacion', authMiddleware, async (req, res) => {
+const router = Router();
+router.use(auth);
+
+router.post("/conversacion", async (req, res, next) => {
   try {
-    const { otroUsuarioId } = req.body;
-    const miId = req.usuario.id;
-
-    let conversacion = await prisma.conversacion.findFirst({
-      where: {
-        AND: [
-          { participantes: { some: { id_usuarios: miId } } },
-          { participantes: { some: { id_usuarios: otroUsuarioId } } },
-        ],
-      },
-      include: {
-        participantes: {
-          select: {
-            id_usuarios: true,
-            email: true,
-            perfil_candidato: { select: { nombres: true, apellidos: true } },
-            perfil_empresa: { select: { nombre: true } },
-          },
-        },
-        mensajes: {
-          orderBy: { fecha_envio: 'desc' },
-          take: 1,
-        },
-      },
-    });
-
-    if (!conversacion) {
-      conversacion = await prisma.conversacion.create({
-        data: {
-          participantes: {
-            connect: [{ id_usuarios: miId }, { id_usuarios: otroUsuarioId }],
-          },
-        },
-        include: {
-          participantes: {
-            select: {
-              id_usuarios: true,
-              email: true,
-              perfil_candidato: { select: { nombres: true, apellidos: true } },
-              perfil_empresa: { select: { nombre: true } },
-            },
-          },
-        },
-      });
-    }
-
-    res.json({ success: true, data: conversacion });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+    const data = await ConversacionService.obtenerOCrear(req.usuario, req.body?.otroUsuarioId);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
 });
 
-router.get('/conversaciones', authMiddleware, async (req, res) => {
+router.get("/conversaciones", async (req, res, next) => {
   try {
-    const conversaciones = await prisma.conversacion.findMany({
-      where: {
-        participantes: { some: { id_usuarios: req.usuario.id } },
-      },
-      include: {
-        participantes: {
-          select: {
-            id_usuarios: true,
-            email: true,
-            perfil_candidato: { select: { nombres: true, apellidos: true } },
-            perfil_empresa: { select: { nombre: true } },
-          },
-        },
-        mensajes: {
-          orderBy: { fecha_envio: 'desc' },
-          take: 1,
-        },
-      },
-      orderBy: { updatedAt: 'desc' },
-    });
+    const data = await ConversacionService.listar(req.usuario);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
 
-    res.json({ success: true, data: conversaciones });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+// GET /api/chat/conversaciones/:id/mensajes?antesDe=<id_mensaje>&limite=30
+router.get("/conversaciones/:id/mensajes", async (req, res, next) => {
+  try {
+    const data = await ConversacionService.historial(req.usuario, req.params.id, req.query);
+    res.json({ success: true, ...data });
+  } catch (err) { next(err); }
+});
+
+router.patch("/conversaciones/:id/leer", async (req, res, next) => {
+  try {
+    const data = await ConversacionService.marcarLeidos(req.usuario, req.params.id);
+    res.json({ success: true, ...data });
+  } catch (err) { next(err); }
 });
 
 module.exports = router;
