@@ -10,7 +10,8 @@ const {
 const router = Router();
 
 // Público — candidatos pueden ver ofertas sin autenticarse
-router.get("/",    ctrl.getAll);
+// Con sesión de candidato admite orden=score y excluirPostuladas=true
+router.get("/",    auth.opcional, ctrl.getAll);
 
 // Protegidas — rutas específicas ANTES de rutas con parámetros
 router.get("/mis-ofertas",         auth, ctrl.getMisOfertas);

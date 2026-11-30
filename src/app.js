@@ -12,18 +12,16 @@ const adminRoutes            = require("./routes/admin.routes");
 const resenaRoutes           = require("./routes/resena.routes");
 const reporteRoutes          = require("./routes/reporte.routes");
 const errorMiddleware        = require("./middlewares/error.middleware");
-const initBuckets            = require("./config/initBuckets");
+const mantenimiento          = require("./middlewares/mantenimiento.middleware");
+const Configuracion          = require("./services/configuracion.service");
+const { corsOrigins }        = require("./config/env.config");
 const recommendationRoutes = require("./routes/recommendation.routes");
 const storageRoutes = require("./routes/storage.routes");
 const chatRoutes = require("./routes/chat.routes");
 
 const app = express();
 
-// CORS configurado antes de todo
-const corsOrigins = process.env.CORS_ORIGINS
-  ? process.env.CORS_ORIGINS.split(",").map((s) => s.trim())
-  : ['http://localhost:3000', 'http://172.20.10.2:3000'];
-
+// CORS configurado antes de todo (mismos orígenes que Socket.IO, ver env.config)
 app.use(cors({
   origin: corsOrigins,
   credentials: true,
@@ -32,8 +30,15 @@ app.use(cors({
 }))
 
 app.use(express.json());
+app.use(mantenimiento);
 
-initBuckets();
+// Configuración visible para cualquier visitante (nombre del sitio y aviso de mantenimiento)
+app.get("/api/config/publica", async (req, res, next) => {
+  try {
+    const { nombre_sitio, modo_mantenimiento } = await Configuracion.obtenerValores();
+    res.json({ success: true, data: { nombre_sitio, modo_mantenimiento } });
+  } catch (err) { next(err); }
+});
 
 app.use("/api/auth",           authRoutes);
 app.use("/api/candidatos",     candidatoRoutes);
