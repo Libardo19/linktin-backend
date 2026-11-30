@@ -8,6 +8,8 @@ router.use(auth);
 
 // Candidato
 router.post("/like/:ofertaId", ctrl.darLike);
+router.post("/descartar/:ofertaId", ctrl.descartar);
+router.post("/descartar/:ofertaId", ctrl.descartar);
 router.patch("/:id/retirar", ctrl.retirarLike);
 router.get("/mis-postulaciones", ctrl.feedCandidato);
 router.get("/mis_matches", ctrl.misMatches);

@@ -80,11 +80,22 @@ const findRecibidasByUsuario = async (id_recibido) => {
   ]);
   return {
     promedio:      promedio._avg.raiting
-      ? parseFloat(promedio._avg.raiting.toFixed(1))
+      ? parseFloat(Number(promedio._avg.raiting).toFixed(1))
       : null,
     total:         promedio._count.raiting,
     resenas,
   };
+};
+
+// Recalcula perfil_candidatos.reputacion como el promedio de las reseñas recibidas.
+// Las empresas no tienen columna de reputación: su promedio se calcula al consultar.
+const actualizarReputacion = async (id_recibido) => {
+  const { _avg } = await prisma.resenas.aggregate({ where: { id_recibido }, _avg: { raiting: true } });
+  if (_avg.raiting === null) return;
+  await prisma.perfilCandidato.updateMany({
+    where: { id_usuarios: id_recibido },
+    data:  { reputacion: parseFloat(Number(_avg.raiting).toFixed(2)) },
+  });
 };
 
 // Reseñas enviadas por un usuario
@@ -97,5 +108,5 @@ const findEnviadasByUsuario = async (id_enviado) =>
 
 module.exports = {
   findByAutorYMatch, findMatchEfectivo, create,
-  findRecibidasByUsuario, findEnviadasByUsuario,
+  findRecibidasByUsuario, findEnviadasByUsuario, actualizarReputacion,
 };

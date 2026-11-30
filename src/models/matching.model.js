@@ -15,16 +15,16 @@ const MATCH_CANDIDATO = {
       estado:       true,
       fecha_cierre: true,
       perfil_empresa: {
-        select: { 
+        select: {
           id_usuarios: true,
-          nombre:   true, 
+          nombre:   true,
           logo_url: true,
           sector: {
             select: {
               nombre: true
             },
-          },  
-        },   
+          },
+        },
       },
     },
   },
@@ -74,15 +74,15 @@ const MATCH_EMPRESA = {
                 },
               },
             },
-          },  
-        },   
+          },
+        },
       },
     },
   },
-}; 
+};
 
 // Queries comunes
-const findCandidatoConHabilidades = async (id_usuarios) => 
+const findCandidatoConHabilidades = async (id_usuarios) =>
   prisma.perfilCandidato.findUnique({
   where: {
     id_usuarios: id_usuarios
@@ -101,7 +101,7 @@ const findCandidatoConHabilidades = async (id_usuarios) =>
   },
 });
 
-const findOfertaConHabilidades = async (id_ofertas) => 
+const findOfertaConHabilidades = async (id_ofertas) =>
   prisma.ofertas.findUnique({
   where: { id_ofertas},
   include: {
@@ -123,7 +123,7 @@ const findOfertaConHabilidades = async (id_ofertas) =>
   },
 });
 
-const findMatchExistente = async (id_usuarios, id_ofertas) => 
+const findMatchExistente = async (id_usuarios, id_ofertas) =>
   prisma.matches.findUnique({
   where: {
     id_usuarios_id_ofertas: {
@@ -133,18 +133,31 @@ const findMatchExistente = async (id_usuarios, id_ofertas) =>
   },
 });
 
-const createMatch = async ({ id_usuarios, id_ofertas, compatibilidad, cv_url }) => 
+// estadoUsuario "aceptado" = like / postulación; "rechazado" = descartada (swipe a la izquierda) o retirada
+const createMatch = async ({ id_usuarios, id_ofertas, compatibilidad, cv_url, estadoUsuario = "aceptado" }) =>
   prisma.matches.create({
   data: {
     id_usuarios,
     id_ofertas,
     compatibilidad,
     cv_url: cv_url || null,
-    estadoUsuario: "aceptado",
+    estadoUsuario,
     estadoEmpresa: "pendiente"
   },
   select: MATCH_CANDIDATO,
 });
+
+// Convierte una oferta descartada en postulación
+const repostular = async (id_match, { compatibilidad, cv_url }) =>
+  prisma.matches.update({
+    where: { id_match },
+    data: { estadoUsuario: "aceptado", compatibilidad, cv_url: cv_url || null, fechaMatch: new Date() },
+    select: MATCH_CANDIDATO,
+  });
+
+// Postulaciones (likes) del candidato desde una fecha, para el límite diario
+const countPostulacionesDesde = async (id_usuarios, desde) =>
+  prisma.matches.count({ where: { id_usuarios, estadoUsuario: "aceptado", fechaMatch: { gte: desde } } });
 
 //Feed candidato: sus postulaciones ordenadas por score
 const findFeedCandidato = async (id_usuarios) => prisma.matches.findMany({
@@ -164,6 +177,7 @@ const findFeedEmpresa = async (id_ofertas) =>
   prisma.matches.findMany({
     where: {
       id_ofertas,
+      estadoUsuario: "aceptado",
       estadoEmpresa: { not: "rechazado" },
     },
     select:  MATCH_EMPRESA,
@@ -201,7 +215,8 @@ const updateEstado = async (id_match, campo, estado, selector) =>
 const findCandidatosByEmpresa = async (id_empresas) =>
   prisma.matches.findMany({
     where: {
-      oferta: { id_empresas }
+      oferta: { id_empresas },
+      estadoUsuario: "aceptado",
     },
     select: MATCH_EMPRESA,
     orderBy: { compatibilidad: "desc" },
@@ -212,6 +227,8 @@ const findCandidatosByEmpresa = async (id_empresas) =>
   findOfertaConHabilidades,
   findMatchExistente,
   createMatch,
+  repostular,
+  countPostulacionesDesde,
   findFeedCandidato,
   findFeedEmpresa,
   findMatchesEfectivos,

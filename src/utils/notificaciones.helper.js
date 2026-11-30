@@ -30,6 +30,14 @@ const notificar = {
       matchId,
     }),
 
+  //Candidato retiró su postulación, notificar a empresa
+  matchRetirado: ({ id_empresa, candidato, oferta, matchId }) =>
+    crear(id_empresa, 'match_retirado', {
+      candidato,
+      oferta,
+      matchId,
+    }),
+
   //Cuando empresa crea una oferta, notificar a candidatos
   nuevaOferta: (ids_candidatos, { empresa, oferta, ofertaId }) =>
     prisma.notificaciones.createMany({
