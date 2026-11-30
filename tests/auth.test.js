@@ -72,3 +72,15 @@ describe("Suspender una cuenta invalida la sesión de inmediato", () => {
     expect((await api().get("/api/admin/usuarios").set(conToken(e.token))).status).toBe(403);
   });
 });
+
+describe("Listados del admin", () => {
+  test("candidatos y empresas incluyen usuario.id_usuarios (necesario para suspender desde esas tablas)", async () => {
+    const admin = await loginAdmin();
+    await registrar("candidato");
+    await registrar("empresa");
+    const c = await api().get("/api/admin/candidatos").set(conToken(admin.token));
+    const e = await api().get("/api/admin/empresas").set(conToken(admin.token));
+    expect(c.body.data[0].usuario.id_usuarios).toEqual(expect.any(String));
+    expect(e.body.data[0].usuario.id_usuarios).toEqual(expect.any(String));
+  });
+});

@@ -92,7 +92,7 @@ const getAllCandidatos = async () =>
       foto_url: true,
       reputacion: true,
       usuario: {
-        select: { email: true, activo: true, fecha_creacion: true },
+        select: { id_usuarios: true, email: true, activo: true, fecha_creacion: true },
       },
       habilidadEmpleados: {
         select: {
@@ -116,7 +116,7 @@ const getAllEmpresas = async () =>
       website: true,
       sector: { select: { nombre: true } },
       usuario: {
-        select: { email: true, activo: true, fecha_creacion: true },
+        select: { id_usuarios: true, email: true, activo: true, fecha_creacion: true },
       },
     },
     orderBy: { nombre: "asc" },
