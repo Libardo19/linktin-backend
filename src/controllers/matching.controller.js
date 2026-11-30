@@ -58,6 +58,13 @@ const rechazar = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+const detalle = async (req, res, next) => {
+  try {
+    const data = await MatchingService.getDetalle(req.usuario, req.params.id);
+    res.status(200).json({ success: true, data });
+  } catch (err) { next(err); }
+};
+
 const getCandidatosEmpresa = async (req, res, next) => {
   try {
     const data = await MatchingService.getCandidatosEmpresa(req.usuario);
@@ -65,4 +72,4 @@ const getCandidatosEmpresa = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-module.exports = { darLike, descartar, retirarLike, feedCandidato, feedEmpresa, misMatches, getCandidatosEmpresa, aceptar, rechazar };
+module.exports = { darLike, descartar, retirarLike, feedCandidato, feedEmpresa, misMatches, getCandidatosEmpresa, detalle, aceptar, rechazar };

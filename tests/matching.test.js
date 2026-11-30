@@ -112,3 +112,20 @@ describe("Límite diario de postulaciones (configuración del admin)", () => {
     }
   });
 });
+
+describe("Detalle de un match", () => {
+  test("lo ven el candidato y la empresa dueña; un tercero recibe 403", async () => {
+    const e = await crearEmpresaConOferta();
+    const c = await crearCandidato();
+    const id = (await postular(c, e.oferta.id_ofertas)).body.data.id_match;
+    const vc = await api().get(`/api/matches/${id}`).set(conToken(c.token));
+    expect(vc.status).toBe(200);
+    expect(vc.body.data.oferta.titulo).toBe("Desarrollador");
+    expect(vc.body.data.usuario.perfil_candidato.hoja_vida).toBeUndefined();
+    const ve = await api().get(`/api/matches/${id}`).set(conToken(e.token));
+    expect(ve.body.data.usuario.perfil_candidato.habilidadEmpleados).toHaveLength(2);
+    const otro = await crearCandidato();
+    expect((await api().get(`/api/matches/${id}`).set(conToken(otro.token))).status).toBe(403);
+    expect((await api().get("/api/matches/mis-postulaciones").set(conToken(c.token))).status).toBe(200);
+  });
+});

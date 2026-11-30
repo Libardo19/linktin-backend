@@ -18,6 +18,9 @@ router.get("/mis_matches", ctrl.misMatches);
 router.get("/empresa/candidatos", ctrl.getCandidatosEmpresa);
 router.get("/oferta/:ofertaId/candidatos", ctrl.feedEmpresa);
 router.patch("/:id/aceptar", ctrl.aceptar);
+
+// Detalle (al final para no capturar las rutas anteriores)
+router.get("/:id", ctrl.detalle);
 router.patch("/:id/rechazar", ctrl.rechazar);
 
 module.exports = router;

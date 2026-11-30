@@ -340,6 +340,32 @@ const retirarLike = async (usuarioToken, id_match) => {
   return resultado;
 };
 
+/**
+ * GET /api/matches/:id — detalle de un match.
+ * Lo ven el candidato que se postuló, la empresa dueña de la oferta y el admin.
+ */
+const getDetalle = async (usuarioToken, id_match) => {
+  const id = parseInt(id_match);
+  const match = Number.isInteger(id) ? await MatchingModel.findDetalle(id) : null;
+  if (!match) throw { status: 404, message: "Match no encontrado." };
+
+  const esCandidato = match.id_usuarios === usuarioToken.id;
+  const esEmpresa = match.oferta.perfil_empresa.id_usuarios === usuarioToken.id;
+  if (!esCandidato && !esEmpresa && usuarioToken.tipo !== "admin")
+    throw { status: 403, message: "Acceso denegado: Este match no te pertenece." };
+  // La empresa no ve descartes del candidato (swipe a la izquierda)
+  if (esEmpresa && match.estadoUsuario === "rechazado" && match.estadoEmpresa === "pendiente")
+    throw { status: 404, message: "Match no encontrado." };
+
+  const { hoja_vida, ...perfil } = match.usuario.perfil_candidato || {};
+  return {
+    ...match,
+    usuario: { ...match.usuario, perfil_candidato: { ...perfil, tieneCv: !!hoja_vida } },
+    miResena: match.resenas.find((r) => r.id_enviado === usuarioToken.id) || null,
+    puedeResenar: (esCandidato || esEmpresa) && match.estadoUsuario === "aceptado" && match.estadoEmpresa === "aceptado",
+  };
+};
+
 const getCandidatosEmpresa = async (usuarioToken) => {
   soloEmpresa(usuarioToken);
   const empresa = await EmpresaModel.findByUsuarioId(usuarioToken.id);
@@ -354,6 +380,7 @@ module.exports = {
   getFeedEmpresa,
   getMisMatches,
   getCandidatosEmpresa,
+  getDetalle,
   responderEmpresa,
   retirarLike
 };

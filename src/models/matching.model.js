@@ -205,6 +205,44 @@ const findMatchById = async (id_match) =>
     },
   });
 
+// Detalle completo de un match (oferta + candidato) para la vista de detalle
+const findDetalle = async (id_match) =>
+  prisma.matches.findUnique({
+    where: { id_match },
+    select: {
+      id_match: true, id_usuarios: true, compatibilidad: true, estadoUsuario: true,
+      estadoEmpresa: true, fechaMatch: true, cv_url: true,
+      oferta: {
+        select: {
+          id_ofertas: true, titulo: true, descripcion: true, requisitos: true, direccion: true,
+          modalidad: true, tipo_empleo: true, pago: true, estado: true, fecha_publicacion: true, fecha_cierre: true,
+          habilidades_ofertas: { select: { nivelRequerido: true, obligatoria: true, habilidad: { select: { nombre: true } } } },
+          perfil_empresa: {
+            select: {
+              id_usuarios: true, nombre: true, logo_url: true, ubicacion: true, website: true, descripcion: true,
+              sector: { select: { nombre: true } },
+            },
+          },
+        },
+      },
+      usuario: {
+        select: {
+          id_usuarios: true,
+          perfil_candidato: {
+            select: {
+              nombres: true, apellidos: true, foto_url: true, ubicacion: true, reputacion: true, biografia: true,
+              github_url: true, portafolio_url: true, hoja_vida: true,
+              habilidadEmpleados: { select: { nivel: true, habilidad: { select: { nombre: true } } } },
+              experiencia_candidatos: { select: { empresa: true, cargo: true, anio_inicio: true, anio_fin: true }, orderBy: { anio_inicio: "desc" } },
+              educacion_candidatos: { select: { institucion: true, titulo: true, anio_inicio: true, anio_fin: true }, orderBy: { anio_inicio: "desc" } },
+            },
+          },
+        },
+      },
+      resenas: { select: { id_enviado: true, raiting: true, comentario: true, fecha_envio: true } },
+    },
+  });
+
 const updateEstado = async (id_match, campo, estado, selector) =>
   prisma.matches.update({
     where:  { id_match },
@@ -233,6 +271,7 @@ const findCandidatosByEmpresa = async (id_empresas) =>
   findFeedEmpresa,
   findMatchesEfectivos,
   findMatchById,
+  findDetalle,
   updateEstado,
   findCandidatosByEmpresa,
   MATCH_CANDIDATO,
