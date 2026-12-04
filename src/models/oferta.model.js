@@ -82,7 +82,7 @@ const buildWhere = ({ estado, modalidad, sector, search, ubicacion, pagoMin, pag
 const findAllConHabilidades = async (filtros) =>
     prisma.ofertas.findMany({
         where: buildWhere(filtros),
-        select: { ...OFERTA_BASICA, habilidades_ofertas: OFERTA_COMPLETA.habilidades_ofertas },
+        select: OFERTA_COMPLETA,
         orderBy: { fecha_publicacion: "desc" },
     });
 
