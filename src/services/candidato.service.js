@@ -86,12 +86,16 @@
         const addHabilidad = async (id_candidato, usuarioToken, body) => {
             await verificarPropietario(id_candidato, usuarioToken);
 
-            const { nombre, categoria, nivel } = body;
+            const { id_habilidades, nombre, categoria, nivel } = body;
 
-            // Buscar en el catálogo, crear si no existe
-            let habilidad = await HabilidadModel.findByNombre(nombre);
+            // Buscar en el catálogo. Solo el admin puede ampliarlo (ver habilidad.service).
+            let habilidad = id_habilidades
+                ? await HabilidadModel.findById(parseInt(id_habilidades))
+                : await HabilidadModel.findByNombre(nombre);
             if (!habilidad) {
-                habilidad = await HabilidadModel.create({ nombre, categoria });
+                if (usuarioToken.tipo !== "admin")
+                    throw { status: 400, message: `La habilidad '${nombre || id_habilidades}' no está en el catálogo. Elige una de la lista o pide al administrador que la agregue.` };
+                habilidad = await HabilidadModel.create({ nombre: nombre.trim(), categoria });
             }
 
             return CandidatoModel.addHabilidad({

@@ -4,6 +4,17 @@ const crear = (id_usuario, tipo, payload) => prisma.notificaciones.create({
   data: { id_usuario, tipo, payload }
 });
 
+const crearParaCandidatos = async (ids, tipo, payload) => {
+  const resultado = await prisma.notificaciones.createMany({
+    data: ids.map((id_usuario) => ({ id_usuario, tipo, payload })),
+    skipDuplicates: true,
+  });
+  if (resultado.count > 0) {
+    global.io?.to(ids.map((id) => `user:${id}`)).emit('nueva_notificacion', { tipo });
+  }
+  return resultado;
+};
+
 const notificar = {
 
   //cuando candidato da like, notificar a empresa
@@ -30,27 +41,21 @@ const notificar = {
       matchId,
     }),
 
+  //Candidato retiró su postulación, notificar a empresa
+  matchRetirado: ({ id_empresa, candidato, oferta, matchId }) =>
+    crear(id_empresa, 'match_retirado', {
+      candidato,
+      oferta,
+      matchId,
+    }),
+
   //Cuando empresa crea una oferta, notificar a candidatos
   nuevaOferta: (ids_candidatos, { empresa, oferta, ofertaId }) =>
-    prisma.notificaciones.createMany({
-      data: ids_candidatos.map((id_usuario) => ({
-        id_usuario,
-        tipo: 'nueva_oferta',
-        payload: { empresa, oferta, ofertaId },
-      })),
-      skipDuplicates: true,
-    }),
+    crearParaCandidatos(ids_candidatos, 'nueva_oferta', { empresa, oferta, ofertaId }),
 
   //Oferta cerrada, notificar a candidatos que dieron like pero no fueron aceptados
   ofertaCerrada: (ids_candidatos, { empresa, oferta, ofertaId}) =>
-    prisma.notificaciones.createMany({
-      data: ids_candidatos.map((id_usuario) => ({
-        id_usuario,
-        tipo: 'oferta_cerrada',
-        payload: { empresa, oferta, ofertaId },
-      })),
-      skipDuplicates: true,
-    }),
+    crearParaCandidatos(ids_candidatos, 'oferta_cerrada', { empresa, oferta, ofertaId }),
 
   // Reseña recibida, notifica al receptor
   resenaRecibida: ({ id_receptor, de, raiting, matchId }) =>

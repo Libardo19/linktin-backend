@@ -39,6 +39,36 @@ const getAllUsuarios = async () =>
     orderBy: { fecha_creacion: "desc" },
   });
 
+// Detalle de un usuario con su perfil y su actividad
+const getUsuarioById = async (id_usuarios) =>
+  prisma.usuario.findUnique({
+    where: { id_usuarios },
+    select: {
+      id_usuarios: true,
+      email: true,
+      tipo: true,
+      activo: true,
+      fecha_creacion: true,
+      perfil_candidato: {
+        select: {
+          id_candidato: true, nombres: true, apellidos: true, ubicacion: true, biografia: true,
+          foto_url: true, reputacion: true, github_url: true, portafolio_url: true,
+          habilidadEmpleados: { select: { nivel: true, habilidad: { select: { nombre: true } } } },
+          experiencia_candidatos: { select: { empresa: true, cargo: true, anio_inicio: true, anio_fin: true } },
+          educacion_candidatos: { select: { institucion: true, titulo: true, anio_inicio: true, anio_fin: true } },
+        },
+      },
+      perfil_empresa: {
+        select: {
+          id_empresas: true, nombre: true, descripcion: true, ubicacion: true, website: true, logo_url: true,
+          sector: { select: { nombre: true } },
+          _count: { select: { ofertas: true } },
+        },
+      },
+      _count: { select: { matches: true, resenas_recibidas: true, reportes_recibidos: true } },
+    },
+  });
+
 const suspenderUsuario = async (id_usuarios) =>
   prisma.usuario.update({
     where: { id_usuarios },
@@ -62,7 +92,7 @@ const getAllCandidatos = async () =>
       foto_url: true,
       reputacion: true,
       usuario: {
-        select: { email: true, activo: true, fecha_creacion: true },
+        select: { id_usuarios: true, email: true, activo: true, fecha_creacion: true },
       },
       habilidadEmpleados: {
         select: {
@@ -86,7 +116,7 @@ const getAllEmpresas = async () =>
       website: true,
       sector: { select: { nombre: true } },
       usuario: {
-        select: { email: true, activo: true, fecha_creacion: true },
+        select: { id_usuarios: true, email: true, activo: true, fecha_creacion: true },
       },
     },
     orderBy: { nombre: "asc" },
@@ -215,6 +245,7 @@ const getMetricas = async () => {
 module.exports = {
   getStats,
   getAllUsuarios,
+  getUsuarioById,
   getAllCandidatos,
   getAllEmpresas,
   getAllOfertas,

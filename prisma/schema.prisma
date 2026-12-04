@@ -105,7 +105,7 @@ model PerfilEmpresa {
   logo_url    String?   @db.VarChar(255)
   ubicacion   String?   @db.VarChar(100)
   website     String?   @db.VarChar(255)
-  id_sector   Int?      @unique
+  id_sector   Int?
   ofertas     Ofertas[]
   sector      Sectores? @relation(fields: [id_sector], references: [id_sector])
   usuario     Usuario   @relation(fields: [id_usuarios], references: [id_usuarios], onDelete: Cascade)
@@ -117,7 +117,7 @@ model Sectores {
   id_sector   Int            @id @default(autoincrement())
   nombre      String         @unique @db.VarChar(100)
   descripcion String?
-  empresas    PerfilEmpresa?
+  empresas    PerfilEmpresa[]
 
   @@map("sectores")
 }
@@ -127,6 +127,8 @@ model Ofertas {
   id_empresas         Int
   titulo              String               @db.VarChar(200)
   descripcion         String
+  requisitos          String?
+  tipo_empleo         String?              @db.VarChar(30)
   direccion           String?              @db.VarChar(150)
   modalidad           String               @db.VarChar(50)
   pago                Decimal?             @db.Decimal(10, 2)
@@ -247,6 +249,15 @@ model Reportes {
 
   @@index([estado, fecha_creacion])
   @@map("reportes")
+}
+
+model ConfiguracionSistema {
+  clave           String   @id @db.VarChar(60)
+  valor           Json
+  actualizado     DateTime @updatedAt
+  actualizado_por String?  @db.VarChar(10)
+
+  @@map("configuracion_sistema")
 }
 
 enum TipoUsuario {

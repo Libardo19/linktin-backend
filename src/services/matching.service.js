@@ -3,6 +3,7 @@ const EmpresaModel =      require("../models/empresa.model");
 const prisma =            require("../config/db.config");
 const { calcularScore } = require("../utils/score.helper");
 const { notificar } =     require("../utils/notificaciones.helper");
+const Configuracion =     require("./configuracion.service");
 
 // Guards
 
@@ -67,30 +68,43 @@ const darLike = async (usuarioToken, id_ofertas, scoreMatch) => {
       message: "No puedes postular a una oferta que no está activa.",
     };
 
-  //3. verificar que no exista un match previo
+  //3. verificar que no exista un match previo (si la había descartado, puede cambiar de opinión)
   const existe = await MatchingModel.findMatchExistente(
     usuarioToken.id,
     parseInt(id_ofertas),
   );
-  if (existe) {
-    throw { status: 400, message: "Ya has postulado a esta oferta." };
+  const descartadaAntes = existe && existe.estadoUsuario === "rechazado" && existe.estadoEmpresa === "pendiente";
+  if (existe && !descartadaAntes) {
+    throw { status: 409, message: "Ya has postulado a esta oferta." };
+  }
+
+  //3.1 límite diario de postulaciones (configurable por el admin)
+  const max = await Configuracion.obtener("max_postulaciones_dia");
+  const inicioDia = new Date();
+  inicioDia.setHours(0, 0, 0, 0);
+  if ((await MatchingModel.countPostulacionesDesde(usuarioToken.id, inicioDia)) >= max) {
+    throw { status: 429, message: `Alcanzaste el máximo de ${max} postulaciones por día. Intenta mañana.` };
   }
 
   //4. Calcular score de compatibilidad, si en dado caso, no se envia ya un score_match
-  const compatibilidad = scoreMatch ?? calcularScore(
+  // Solo se acepta el score enviado por el cliente (p. ej. el de la IA) si es un número entre 0 y 100
+  const scoreValido = typeof scoreMatch === "number" && scoreMatch >= 0 && scoreMatch <= 100;
+  const compatibilidad = scoreValido ? scoreMatch : calcularScore(
     candidato.habilidadEmpleados,
     oferta.habilidades_ofertas,
   );
 
   //5. Crear el match - adjuntar cv_url del perfil del candidato
-  const match = await MatchingModel.createMatch({
-    id_usuarios: usuarioToken.id,
-    id_ofertas:  parseInt(id_ofertas),
-    compatibilidad,
-    cv_url:      candidato.hoja_vida || null,
-  });
+  const match = descartadaAntes
+    ? await MatchingModel.repostular(existe.id_match, { compatibilidad, cv_url: candidato.hoja_vida })
+    : await MatchingModel.createMatch({
+        id_usuarios: usuarioToken.id,
+        id_ofertas:  parseInt(id_ofertas),
+        compatibilidad,
+        cv_url:      candidato.hoja_vida || null,
+      });
 
-  notificar.nuevoMatch({
+  await notificar.nuevoMatch({
     id_empresa: oferta.perfil_empresa.id_usuarios,
     candidato:  `${candidato.nombres} ${candidato.apellidos}`,
     oferta:     oferta.titulo,
@@ -111,6 +125,33 @@ const darLike = async (usuarioToken, id_ofertas, scoreMatch) => {
   }
 
   return match;
+};
+
+/**
+ * POST /api/matches/descartar/:ofertaId
+ * El candidato descarta una oferta (swipe a la izquierda). Se guarda para que no vuelva
+ * a aparecerle; la empresa no la ve ni recibe notificación.
+ */
+const descartar = async (usuarioToken, id_ofertas) => {
+  if (usuarioToken.tipo !== "candidato")
+    throw { status: 403, message: "Acceso denegado: Solo candidatos pueden realizar esta acción." };
+
+  const id = parseInt(id_ofertas);
+  const oferta = Number.isInteger(id) ? await MatchingModel.findOfertaConHabilidades(id) : null;
+  if (!oferta) throw { status: 404, message: "Oferta no encontrada." };
+
+  const existe = await MatchingModel.findMatchExistente(usuarioToken.id, id);
+  if (existe) throw { status: 409, message: "Ya respondiste a esta oferta." };
+
+  const candidato = await MatchingModel.findCandidatoConHabilidades(usuarioToken.id);
+  if (!candidato) throw { status: 400, message: "Perfil incompleto: Crea tu perfil de candidato." };
+
+  return MatchingModel.createMatch({
+    id_usuarios:    usuarioToken.id,
+    id_ofertas:     id,
+    compatibilidad: calcularScore(candidato.habilidadEmpleados, oferta.habilidades_ofertas),
+    estadoUsuario:  "rechazado",
+  });
 };
 
 //Feeds
@@ -165,6 +206,11 @@ const responderEmpresa = async (usuarioToken, id_match, accion) => {
 
   const match = await MatchingModel.findMatchById(parseInt(id_match));
   if (!match) throw { status: 404, message: "Match no encontrado." };
+  // Solo la empresa dueña de la oferta (o un admin) puede responder
+  if (usuarioToken.tipo !== "admin" && match.oferta?.perfil_empresa?.id_usuarios !== usuarioToken.id)
+    throw { status: 403, message: "Acceso denegado: Este match no pertenece a tus ofertas." };
+  if (match.estadoUsuario === "rechazado")
+    throw { status: 409, message: "El candidato retiró esta postulación." };
   if (match.estadoEmpresa !== "pendiente")
     throw { status: 400, message: `Ya has respondido a este match: ${match.estadoEmpresa}.` };
 
@@ -179,7 +225,7 @@ const responderEmpresa = async (usuarioToken, id_match, accion) => {
   const oferta  = resultado.oferta?.titulo || "la oferta";
 
   if (accion === "aceptado") {
-    notificar.matchAceptado({
+    await notificar.matchAceptado({
       id_candidato: match.id_usuarios,
       empresa, oferta,
       matchId: parseInt(id_match),
@@ -232,7 +278,7 @@ const responderEmpresa = async (usuarioToken, id_match, accion) => {
       console.error('Error al crear conversación automática:', err);
     }
   } else {
-    notificar.matchRechazado({
+    await notificar.matchRechazado({
       id_candidato: match.id_usuarios,
       empresa, oferta,
       matchId: parseInt(id_match),
@@ -264,24 +310,60 @@ const retirarLike = async (usuarioToken, id_match) => {
   if (match.id_usuarios !== usuarioToken.id) {
     throw { status: 403, message: "Acceso denegado: Este match no te pertenece." };
   }
+  if (match.estadoUsuario === "rechazado")
+    throw { status: 409, message: "Ya retiraste esta postulación." };
   if (match.estadoEmpresa === "aceptado")
-    throw { status: 409, message: "No puedes retirara una postulaciones ya aceptada por la empresa" };
+    throw { status: 409, message: "No puedes retirar una postulación ya aceptada por la empresa." };
 
+  // El retiro es una decisión del candidato: cambia SU estado, no el de la empresa
   const resultado = await MatchingModel.updateEstado(
     parseInt(id_match),
-    "estadoEmpresa",
+    "estadoUsuario",
     "rechazado",
     MatchingModel.MATCH_CANDIDATO
   );
 
-  notificar.matchRetirado({
-    id_empresa: match.oferta?.perfil_empresa?.id_usuarios,
-    candidato:  usuarioToken.id,
-    oferta:     match.oferta?.titulo || "la oferta",
-    matchId:    parseInt(id_match),
-  }).catch(console.error);
-  
+  const idEmpresa = match.oferta?.perfil_empresa?.id_usuarios;
+  if (idEmpresa) {
+    const perfil = await prisma.perfilCandidato.findUnique({
+      where: { id_usuarios: usuarioToken.id },
+      select: { nombres: true, apellidos: true },
+    });
+    notificar.matchRetirado({
+      id_empresa: idEmpresa,
+      candidato:  perfil ? `${perfil.nombres} ${perfil.apellidos}`.trim() : "Un candidato",
+      oferta:     match.oferta?.titulo || "la oferta",
+      matchId:    parseInt(id_match),
+    }).catch(console.error);
+  }
+
   return resultado;
+};
+
+/**
+ * GET /api/matches/:id — detalle de un match.
+ * Lo ven el candidato que se postuló, la empresa dueña de la oferta y el admin.
+ */
+const getDetalle = async (usuarioToken, id_match) => {
+  const id = parseInt(id_match);
+  const match = Number.isInteger(id) ? await MatchingModel.findDetalle(id) : null;
+  if (!match) throw { status: 404, message: "Match no encontrado." };
+
+  const esCandidato = match.id_usuarios === usuarioToken.id;
+  const esEmpresa = match.oferta.perfil_empresa.id_usuarios === usuarioToken.id;
+  if (!esCandidato && !esEmpresa && usuarioToken.tipo !== "admin")
+    throw { status: 403, message: "Acceso denegado: Este match no te pertenece." };
+  // La empresa no ve descartes del candidato (swipe a la izquierda)
+  if (esEmpresa && match.estadoUsuario === "rechazado" && match.estadoEmpresa === "pendiente")
+    throw { status: 404, message: "Match no encontrado." };
+
+  const { hoja_vida, ...perfil } = match.usuario.perfil_candidato || {};
+  return {
+    ...match,
+    usuario: { ...match.usuario, perfil_candidato: { ...perfil, tieneCv: !!hoja_vida } },
+    miResena: match.resenas.find((r) => r.id_enviado === usuarioToken.id) || null,
+    puedeResenar: (esCandidato || esEmpresa) && match.estadoUsuario === "aceptado" && match.estadoEmpresa === "aceptado",
+  };
 };
 
 const getCandidatosEmpresa = async (usuarioToken) => {
@@ -293,10 +375,12 @@ const getCandidatosEmpresa = async (usuarioToken) => {
 
 module.exports = {
   darLike,
+  descartar,
   getFeedCandidato,
   getFeedEmpresa,
   getMisMatches,
   getCandidatosEmpresa,
+  getDetalle,
   responderEmpresa,
   retirarLike
 };

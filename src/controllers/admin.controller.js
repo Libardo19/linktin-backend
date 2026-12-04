@@ -1,4 +1,5 @@
 const AdminService = require("../services/admin.service");
+const Configuracion = require("../services/configuracion.service");
 
 const getStats = async (req, res, next) => {
   try {
@@ -70,8 +71,36 @@ const cambiarEstadoOferta = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+const getUsuarioById = async (req, res, next) => {
+  try {
+    const data = await AdminService.getUsuarioById(req.usuario, req.params.id);
+    res.status(200).json({ success: true, data });
+  } catch (err) { next(err); }
+};
+
+const getConfiguracion = async (req, res, next) => {
+  try {
+    res.status(200).json({ success: true, data: await Configuracion.getConfiguracion() });
+  } catch (err) { next(err); }
+};
+
+const actualizarConfiguracion = async (req, res, next) => {
+  try {
+    const data = await Configuracion.actualizar(req.usuario, req.body);
+    res.status(200).json({ success: true, message: "Configuración guardada", data });
+  } catch (err) { next(err); }
+};
+
+const restaurarConfiguracion = async (req, res, next) => {
+  try {
+    const data = await Configuracion.restaurar();
+    res.status(200).json({ success: true, message: "Configuración restaurada a los valores por defecto", data });
+  } catch (err) { next(err); }
+};
+
 module.exports = {
-  getStats, getUsuarios, getCandidatos, getEmpresas,
+  getStats, getUsuarios, getUsuarioById, getCandidatos, getEmpresas,
   getOfertas, getMatches, getMetricas,
   suspenderUsuario, activarUsuario, cambiarEstadoOferta,
+  getConfiguracion, actualizarConfiguracion, restaurarConfiguracion,
 };

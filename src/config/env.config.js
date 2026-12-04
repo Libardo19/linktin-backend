@@ -5,10 +5,17 @@ const required = [
   "JWT_SECRET",
   "JWT_EXPIRES_IN",
   "PORT",
-  "OPENROUTER_API_KEY", // ✅ Agregar aquí
+  "OPENROUTER_API_KEY",
   "SUPABASE_URL",
   "SUPABASE_SERVICE_KEY",
 ];
+
+// Orígenes permitidos para CORS (HTTP y Socket.IO). CORS_ORIGINS admite una lista separada por comas;
+// CLIENT_URL se mantiene por compatibilidad.
+const corsOrigins = (process.env.CORS_ORIGINS || process.env.CLIENT_URL || "http://localhost:3000")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 required.forEach((key) => {
   if (!process.env[key]) {
@@ -25,5 +32,6 @@ module.exports = {
     secret:    process.env.JWT_SECRET,
     expiresIn: process.env.JWT_EXPIRES_IN,
   },
-  openrouterApiKey: process.env.OPENROUTER_API_KEY, // ✅ Exportar
+  openrouterApiKey: process.env.OPENROUTER_API_KEY,
+  corsOrigins,
 };

@@ -41,8 +41,17 @@ const getMetricas = async (usuarioToken) => {
   return AdminModel.getMetricas();
 };
 
+const getUsuarioById = async (usuarioToken, id_usuarios) => {
+  verificarAdmin(usuarioToken);
+  const usuario = await AdminModel.getUsuarioById(id_usuarios);
+  if (!usuario) throw { status: 404, message: "Usuario no encontrado" };
+  return usuario;
+};
+
 const suspenderUsuario = async (usuarioToken, id_usuarios) => {
   verificarAdmin(usuarioToken);
+  if (id_usuarios === usuarioToken.id)
+    throw { status: 400, message: "No puedes suspender tu propia cuenta" };
   const usuario = await AdminModel.suspenderUsuario(id_usuarios);
   return { message: "Usuario suspendido correctamente" };
 };
@@ -61,6 +70,7 @@ const cambiarEstadoOferta = async (usuarioToken, id_ofertas, estado) => {
 module.exports = {
   getStats,
   getUsuarios,
+  getUsuarioById,
   getCandidatos,
   getEmpresas,
   getOfertas,

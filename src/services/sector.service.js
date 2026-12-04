@@ -56,4 +56,6 @@ const findOrCreate = async ({ nombre, descripcion }) => {
     return sector;
 };
 
-module.exports = { getAll, getById, create, update, remove, findOrCreate };
+const findByNombre = async (nombre) => SectorModel.findByNombre(nombre);
+
+module.exports = { getAll, getById, create, update, remove, findOrCreate, findByNombre };

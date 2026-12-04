@@ -26,6 +26,7 @@ const createEmpresaSchema = Joi.object({
     logo_url:    Joi.string().uri().max(255).optional().allow("", null),
     ubicacion:   Joi.string().max(100).optional().allow("", null),
     website:     Joi.string().uri().max(255).optional().allow("", null),
+    id_sector:   Joi.number().integer().positive().optional().allow(null, ""),
     sector:      sectorSchema.optional(),
 });
 
@@ -35,6 +36,7 @@ const updateEmpresaSchema = Joi.object({
     logo_url:    Joi.string().uri().max(255).optional().allow("", null),
     ubicacion:   Joi.string().max(100).optional().allow("", null),
     website:     Joi.string().uri().max(255).optional().allow("", null),
+    id_sector:   Joi.number().integer().positive().optional().allow(null, ""),
     sector:      sectorSchema.optional(),
 }).min(1).messages({ "object.min": "Debes enviar al menos un campo para actualizar" });
 

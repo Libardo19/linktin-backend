@@ -4,12 +4,17 @@ const OfertaService = require("../services/oferta.service");
 
 const getAll = async (req, res, next) => {
     try {
-        const { page, limit, estado, modalidad, sector, search } = req.query;
+        const { page, limit, estado, modalidad, sector, search, ubicacion, pagoMin, pagoMax, orden, excluirPostuladas } = req.query;
+        const numero = (v) => (v === undefined || v === "" || isNaN(Number(v)) ? undefined : Number(v));
         const result = await OfertaService.getAll({
-        page:  page  ? parseInt(page)  : 1,
-        limit: limit ? parseInt(limit) : 10,
-        estado, modalidad, sector, search,
-        });
+        page:  Math.max(parseInt(page) || 1, 1),
+        limit: Math.min(Math.max(parseInt(limit) || 10, 1), 100),
+        estado, modalidad, sector, search, ubicacion,
+        pagoMin: numero(pagoMin),
+        pagoMax: numero(pagoMax),
+        orden,
+        excluirPostuladas: excluirPostuladas === "true",
+        }, req.usuario);
         res.status(200).json({ success: true, ...result });
     } catch (err) { next(err); }
 };

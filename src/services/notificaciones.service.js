@@ -1,4 +1,3 @@
-const { parse } = require('dotenv');
 const NotificacionModel = require('../models/notificaciones.model');
 
 // mis notificaciones

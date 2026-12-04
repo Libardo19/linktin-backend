@@ -37,6 +37,8 @@ const create = async (usuarioToken, { id_match, raiting, comentario }) => {
 
   // Crear la reseña
   const resena = await ResenaModel.create({ id_enviado, id_recibido, id_match: idMatch, raiting, comentario });
+  // Recalcular la reputación (promedio) del receptor
+  await ResenaModel.actualizarReputacion(id_recibido);
 
   // Notificar al receptor  
   const nombreAutor = esCandidato

@@ -7,7 +7,7 @@ const findById = async (id_sector) =>
     prisma.sectores.findUnique({ where: { id_sector } });
 
 const findByNombre = async (nombre) =>
-    prisma.sectores.findUnique({ where: { nombre } });
+    prisma.sectores.findFirst({ where: { nombre: { equals: nombre.trim(), mode: "insensitive" } } });
 
 const create = async ({ nombre, descripcion }) =>
     prisma.sectores.create({ data: { nombre, descripcion } });

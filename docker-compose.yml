@@ -1,19 +1,17 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:15
     container_name: linktin-postgres
     environment:
-      POSTGRES_DB: linktin_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 1234
+      POSTGRES_DB: ${POSTGRES_DB:-linktin_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en el archivo .env}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d linktin_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-linktin_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -21,9 +19,10 @@ services:
   pgadmin:
     image: dpage/pgadmin4
     container_name: linktin-pgadmin
+    profiles: ["herramientas"]   # opcional: docker compose --profile herramientas up
     environment:
-      PGADMIN_DEFAULT_EMAIL: linktin@admin.com
-      PGADMIN_DEFAULT_PASSWORD: linktin123
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@linktin.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Define PGADMIN_PASSWORD en el archivo .env}
     ports:
       - "5050:80"
     volumes:
@@ -38,14 +37,17 @@ services:
     container_name: linktin-backend
     env_file:
       - .env
+    environment:
+      # Dentro de Compose el backend usa el Postgres del servicio "postgres"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-linktin_db}
+      DIRECT_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-linktin_db}
+    # Desarrollo: migra, siembra y arranca con nodemon sobre el código montado
+    command: sh -c "npx prisma migrate deploy && npm run db:seed && npm run dev"
     ports:
       - "3001:3001"
     volumes:
       - ./src:/app/src
       - ./prisma:/app/prisma
-      - ./.env:/app/.env
-      - ./nodemon.json:/app/nodemon.json
-      - ./package.json:/app/package.json
     depends_on:
       postgres:
         condition: service_healthy
